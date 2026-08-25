@@ -1,5 +1,5 @@
 <script lang="ts">
-	import hljs from 'highlight.js';
+	import hljs from 'highlight.js/lib/common';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, tick, onDestroy } from 'svelte';
 	import { config, pyodideWorker as pyodideWorkerStore } from '$lib/stores';
