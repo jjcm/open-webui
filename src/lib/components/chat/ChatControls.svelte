@@ -3,7 +3,6 @@
 </script>
 
 <script lang="ts">
-	import { SvelteFlowProvider } from '@xyflow/svelte';
 	import { slide } from 'svelte/transition';
 	import { Pane, PaneResizer } from 'paneforge';
 	import { v4 as uuidv4 } from 'uuid';
@@ -27,13 +26,20 @@
 	import { toast } from 'svelte-sonner';
 
 	import Controls from './Controls/Controls.svelte';
-	import CallOverlay from './MessageInput/CallOverlay.svelte';
 	import Drawer from '../common/Drawer.svelte';
 	import Artifacts from './Artifacts.svelte';
 	import Embeds from './ChatControls/Embeds.svelte';
-	import FileNav from './FileNav.svelte';
-	import PyodideFileNav from './PyodideFileNav.svelte';
-	import Overview from './Overview.svelte';
+
+	// Heavy side-pane components (xterm, codemirror, @xyflow, call UI) are
+	// loaded on demand so they stay off the initial page-load critical path.
+	let CallOverlay = null;
+	let FileNav = null;
+	let PyodideFileNav = null;
+	let Overview = null;
+
+	$: if ($showCallOverlay && !CallOverlay) {
+		import('./MessageInput/CallOverlay.svelte').then((m) => (CallOverlay = m.default));
+	}
 
 	const i18n = getContext('i18n');
 
@@ -67,6 +73,19 @@
 	// svelte-ignore reactive_declaration_module_script_dependency
 	$: {
 		savedTab = activeTab;
+	}
+
+	$: if (activeTab === 'overview' && !Overview) {
+		import('./Overview.svelte').then((m) => (Overview = m.default));
+	}
+
+	$: if (activeTab === 'files') {
+		if (!FileNav) {
+			import('./FileNav.svelte').then((m) => (FileNav = m.default));
+		}
+		if (!PyodideFileNav) {
+			import('./PyodideFileNav.svelte').then((m) => (PyodideFileNav = m.default));
+		}
 	}
 
 	$: hasMessages = history?.messages && Object.keys(history.messages).length > 0;
@@ -287,7 +306,8 @@
 					<div
 						class="h-full max-h-[100dvh] bg-white text-gray-700 dark:bg-black dark:text-gray-300 flex justify-center"
 					>
-						<CallOverlay
+						<svelte:component
+							this={CallOverlay}
 							bind:files
 							{submitPrompt}
 							{stopResponse}
@@ -367,7 +387,8 @@
 									: ''}"
 						>
 							{#if activeTab === 'overview'}
-								<Overview
+								<svelte:component
+									this={Overview}
 									{history}
 									onNodeClick={(e) => {
 										const node = e.node;
@@ -375,9 +396,9 @@
 									}}
 								/>
 							{:else if activeTab === 'files' && $selectedTerminalId}
-								<FileNav onAttach={handleTerminalAttach} {chatId} />
+								<svelte:component this={FileNav} onAttach={handleTerminalAttach} {chatId} />
 							{:else if activeTab === 'files' && codeInterpreterEnabled}
-								<PyodideFileNav />
+								<svelte:component this={PyodideFileNav} />
 							{:else}
 								<Controls embed={true} {models} bind:chatFiles bind:params />
 							{/if}
@@ -431,7 +452,8 @@
 				>
 					{#if $showCallOverlay}
 						<div class="w-full h-full flex justify-center">
-							<CallOverlay
+							<svelte:component
+								this={CallOverlay}
 								bind:files
 								{submitPrompt}
 								{stopResponse}
@@ -511,7 +533,8 @@
 										: ''}"
 							>
 								{#if activeTab === 'overview'}
-									<Overview
+									<svelte:component
+										this={Overview}
 										{history}
 										onNodeClick={(e) => {
 											const node = e.node;
@@ -524,9 +547,14 @@
 										}}
 									/>
 								{:else if activeTab === 'files' && $selectedTerminalId}
-									<FileNav onAttach={handleTerminalAttach} overlay={dragged} {chatId} />
+									<svelte:component
+										this={FileNav}
+										onAttach={handleTerminalAttach}
+										overlay={dragged}
+										{chatId}
+									/>
 								{:else if activeTab === 'files' && codeInterpreterEnabled}
-									<PyodideFileNav overlay={dragged} />
+									<svelte:component this={PyodideFileNav} overlay={dragged} />
 								{:else}
 									<Controls embed={true} {models} bind:chatFiles bind:params />
 								{/if}
